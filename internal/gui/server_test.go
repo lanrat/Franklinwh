@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"regexp"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -77,6 +78,15 @@ func TestEmbedded(t *testing.T) {
 		if !strings.Contains(body, want) {
 			t.Errorf("embedded=%v: page lacks %s", embedded, want)
 		}
+	}
+}
+
+// The Android app's WebView shows no JavaScript dialogs: alert() does
+// nothing and confirm() returns false, so a page that used one to confirm a
+// change would silently never make it.
+func TestPageUsesNoJSDialogs(t *testing.T) {
+	if m := regexp.MustCompile(`\b(alert|confirm|prompt)\s*\(`).FindString(indexHTML); m != "" {
+		t.Errorf("index.html calls %s...): use the page's own dialog (confirmDialog) instead", m)
 	}
 }
 

@@ -80,6 +80,13 @@
   }
   #toast.show { opacity: 1; }
   #toast.error { background: var(--danger); color: #fff; }
+  dialog {
+    border: 1px solid var(--border); border-radius: 12px; padding: 18px;
+    background: var(--panel); color: var(--fg); width: 340px; max-width: 90vw;
+  }
+  dialog::backdrop { background: rgba(0,0,0,.45); }
+  dialog p { margin: 0 0 16px; }
+  dialog .row { justify-content: flex-end; }
   .muted { color: var(--muted); }
   .status-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
   .status-head .mode { font-weight: 600; }
@@ -149,6 +156,16 @@
     <a id="updateLink" class="update" target="_blank" rel="noopener noreferrer"></a></span>
 </footer>
 
+<dialog id="confirmDlg">
+  <form method="dialog">
+    <p id="confirmMsg"></p>
+    <div class="row">
+      <button value="cancel">Cancel</button>
+      <button id="confirmOk" value="ok" class="primary"></button>
+    </div>
+  </form>
+</dialog>
+
 <div id="toast"></div>
 
 <script>
@@ -182,6 +199,20 @@ function toast(msg, isError) {
   t.className = "show" + (isError ? " error" : "");
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => (t.className = ""), isError ? 6000 : 3000);
+}
+
+// confirmDialog asks a yes/no question in the page and resolves to the
+// answer. The page must not use the browser's own confirm or alert
+// dialogs: the Android app's WebView shows none and answers "no" to them.
+function confirmDialog(msg, okLabel) {
+  const d = $("confirmDlg");
+  $("confirmMsg").textContent = msg;
+  $("confirmOk").textContent = okLabel;
+  d.returnValue = ""; // dismissing it (Esc) leaves this empty: "no"
+  return new Promise(resolve => {
+    d.addEventListener("close", () => resolve(d.returnValue === "ok"), { once: true });
+    d.showModal();
+  });
 }
 
 function show(view) {
@@ -381,7 +412,7 @@ async function applyGrid() {
   const parts = [];
   if (body.import !== undefined) parts.push("import " + body.import + " kW");
   if (body.export !== undefined) parts.push("export " + body.export + " kW");
-  if (!confirm("Set grid limits: " + parts.join(", ") + "?")) return;
+  if (!await confirmDialog("Set grid limits: " + parts.join(", ") + "?", "Set limits")) return;
   $("applyGrid").disabled = true;
   try {
     const gr = await api("/api/grid", { method: "POST", body });
